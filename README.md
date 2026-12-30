@@ -6,7 +6,7 @@ in the browser on the device.
 
 ## Publishing it
 
-The live site is `https://isaacdugdale.github.io/LandscapeDesignApp/`. On the iPad
+The live site is `https://bashiltin.github.io/LandscapeDesignApp/`. On the iPad
 open that URL in Safari, then **Share, Add to Home Screen**.
 
 **Pages deploys from `main` / `/ (root)`**, set under **Settings, Pages**. Pushing to
@@ -268,7 +268,7 @@ there and every screen follows.
   schemes to a private GitHub gist as one small file each plus an `index.json`. The
   file backup does not do this, and a single blob is rendered truncated with the
   newest scheme the part that gets cut. That gist is how the iPad's schemes are read
-  on a laptop. Open <https://gist.github.com/isaacdugdale> signed in as yourself and
+  on a laptop. Open <https://gist.github.com/bashiltin> signed in as yourself and
   it is the one titled **234 Duffy Schemes**, holding `index.json` and one file per
   scheme. Do not write its URL down here or anywhere else public. A gist pushed as
   private is unlisted rather than access-controlled. It does not appear on that page
