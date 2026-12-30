@@ -85,7 +85,11 @@ const swaps = [
   ['<script src="bloom.js"></script>',
    '<script src="' + dataJs(read('bloom.js')) + '"></script>'],
   ['<script src="printsheet.js"></script>',
-   '<script src="' + dataJs(read('printsheet.js')) + '"></script>']
+   '<script src="' + dataJs(read('printsheet.js')) + '"></script>'],
+  ['<script src="vendor/three.min.js"></script>',
+   '<script src="' + dataJs(read('vendor/three.min.js')) + '"></script>'],
+  ['<script src="view3d.js"></script>',
+   '<script src="' + dataJs(read('view3d.js')) + '"></script>']
 ];
 
 for (const [from, to] of swaps) {

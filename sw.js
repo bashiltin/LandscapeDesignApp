@@ -5,7 +5,7 @@
    network-first so a published change is picked up as soon as there is signal;
    everything else is cache-first so the app opens instantly and offline. */
 
-const CACHE = '234-duffy-v50';
+const CACHE = '234-duffy-v51';
 
 const ASSETS = [
   '.',
@@ -15,12 +15,14 @@ const ASSETS = [
   'handbook.js',
   'bloom.js',
   'printsheet.js',
+  'view3d.js',
   'support.js',
   'manifest.webmanifest',
   'apple-touch-icon.png',
   'icon-512.png',
   'vendor/react.production.min.js',
   'vendor/react-dom.production.min.js',
+  'vendor/three.min.js',
   'vendor/fonts.css',
   'vendor/fonts/caprasimo-874cbd0a.woff2',
   'vendor/fonts/caprasimo-5eabf4fd.woff2',
