@@ -62,6 +62,8 @@ if('serviceWorker' in navigator){
 <script src="handbook.js"></script>
 <script src="bloom.js"></script>
 <script src="printsheet.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="view3d.js"></script>
 <style>
 body{margin:0;background:#e6dcc9;font-family:"Figtree",system-ui,sans-serif}
 /* what the pointer is over, said in the cursor: the plan drags, an item moves,
@@ -259,8 +261,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
           <!-- The same actions the inspector carries, floated over the plan: the
                inspector is a scroll away in normal mode and gone in focus mode,
                which is exactly when you are moving things about. -->
-          <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
-            <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:16px;z-index:4;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:var(--shadow-md)">
+          <sc-if value="{{ hasFloatSel }}" hint-placeholder-val="{{ true }}">
+            <div style="{{ floatSelStyle }}">
               <div style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--color-neutral-700);margin-right:2px">{{ selName }}</div>
               <sc-for list="{{ selActions }}" as="a" hint-placeholder-count="3">
                 <div onClick="{{ a.go }}" style="{{ a.style }}">{{ a.label }}</div>
@@ -281,7 +283,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
             </div>
           </sc-if>
 
-          <div ref="{{ canvasRef }}" style="flex:1;min-height:0;touch-action:none;cursor:crosshair"></div>
+          <div ref="{{ canvasRef }}" style="{{ canvasStyle }}"></div>
+          <sc-if value="{{ is3d }}" hint-placeholder-val="{{ false }}"><div ref="{{ view3dRef }}" style="flex:1;min-height:0;background:#cad9e6"></div></sc-if>
 
           <sc-if value="{{ hud }}" hint-placeholder-val="{{ false }}">
             <div ref="{{ hudRef }}" style="position:absolute;left:14px;bottom:14px;z-index:3;padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.93);box-shadow:var(--shadow-sm);font-size:12px;color:var(--color-neutral-700);font-variant-numeric:tabular-nums;pointer-events:none">{{ hud }}</div>
@@ -291,7 +294,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
             <div style="position:absolute;left:50%;transform:translateX(-50%);top:64px;z-index:4;padding:8px 16px;border-radius:999px;background:var(--color-accent);color:#fff;font-size:12.5px;font-weight:600;box-shadow:var(--shadow-md);pointer-events:none">Tap the plan to place {{ armedName }}</div>
           </sc-if>
 
-          <sc-if value="{{ isSun }}" hint-placeholder-val="{{ true }}">
+          <sc-if value="{{ showSunBar }}" hint-placeholder-val="{{ true }}">
             <div style="flex:0 0 auto;padding:12px 18px 14px;background:#fff;border-top:1px solid var(--color-divider);display:flex;gap:20px;align-items:center">
               <div style="flex:1;min-width:0">
                 <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:var(--color-neutral-600);margin-bottom:2px"><span>Date</span><span>{{ dayLabel }}</span></div>
@@ -684,10 +687,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1434,&quot;height&quot;:1092}}">
-const SITE={lat:-35.25622,lon:149.15585,tz:10,nb:345.6611};
+const SITE={lat:-35.25622,lon:149.15585,tz:10,nb:346.9061};
 /* Shown on the Schemes sheet. Bump it with CACHE in sw.js, so what a device is
    actually running can be read off the device rather than guessed at. */
-const BUILD='v50';
+const BUILD='v51';
 /* the printed sheets are a separate file and need the block's bearing to point north */
 window.SITEBEARING=SITE.nb;
 const SNAP=0.05, BUDGET=10000;
@@ -1126,26 +1129,36 @@ class Component extends DCLogic {
     if(doy<L.bare) return L.dense+(L.open-L.dense)*(doy-L.thin)/(L.bare-L.thin);
     return L.open+(L.dense-L.open)*(doy-L.out)/(L.full-L.out);
   }
-  blockTop(b){ return b[6]+(b[5]-b[6])*0.5; }
+  blockTop(b,y){
+    if((b[0]==='rear addition'||b[0]==='garage')&&y!=null){
+      const u=Math.max(0,Math.min(1,(y-b[2])/(b[4]-b[2])));
+      return b[5]+(b[6]-b[5])*u;
+    }
+    return b[6]+(b[5]-b[6])*0.5;
+  }
   sunlit(px,py,pz,alt,az,doy){
     const D=this.D;
     if(alt<=3) return 0;
     const th=(SITE.nb-az)*Math.PI/180, ca=Math.cos(alt*Math.PI/180), sa=Math.sin(alt*Math.PI/180);
     const dx=Math.cos(th)*ca, dy=Math.sin(th)*ca, dz=sa;
-    for(const f of D.FEN){
-      const ex=f[2]-f[0], ey=f[3]-f[1], nx=ey, ny=-ex, den=nx*dx+ny*dy;
+    /* Rear boundary (FEN[0]) is open chainmesh and does not block sunlight; test solid side fences only. */
+    for(let k=1;k<D.FEN.length;k++){
+      const f=D.FEN[k], ex=f[2]-f[0], ey=f[3]-f[1], nx=ey, ny=-ex, den=nx*dx+ny*dy;
       if(Math.abs(den)<1e-9) continue;
       const t=(nx*(f[0]-px)+ny*(f[1]-py))/den; if(t<=0.05||t>80) continue;
       const X=px+dx*t, Y=py+dy*t, sp=((X-f[0])*ex+(Y-f[1])*ey)/(ex*ex+ey*ey);
       if(sp<0||sp>1) continue;
       if(pz+dz*t<this.RL(X,Y)+1.8) return 0;
     }
-    const BX=D.BOXH.concat(D.NBR); let fr=1;
+    const BX=D.BOXH.concat(D.NBR), TR=D.STREE; let fr=1, seen=0;
     for(let t=0.3;t<60;t+=0.45){
       const X=px+dx*t, Y=py+dy*t, Z=pz+dz*t;
-      for(const b of BX) if(X>=b[1]&&X<=b[3]&&Y>=b[2]&&Y<=b[4]&&Z<this.blockTop(b)) return 0;
-      for(const tr of D.STREE){ const ax=X-tr[1], ay=Y-tr[2];
-        if(ax*ax+ay*ay<=tr[3]*tr[3]&&Z>=tr[4]&&Z<=tr[5]){ fr*=this.trans(tr,doy); if(fr<0.05) return 0; } }
+      for(const b of BX) if(X>=b[1]&&X<=b[3]&&Y>=b[2]&&Y<=b[4]&&Z<this.blockTop(b,Y)) return 0;
+      for(let i=0;i<TR.length;i++){
+        const bit=1<<i; if(seen&bit) continue;
+        const tr=TR[i], ax=X-tr[1], ay=Y-tr[2];
+        if(ax*ax+ay*ay<=tr[3]*tr[3]&&Z>=tr[4]&&Z<=tr[5]){ seen|=bit; fr*=this.trans(tr,doy); if(fr<0.05) return 0; }
+      }
     }
     return fr;
   }
@@ -1252,14 +1265,14 @@ class Component extends DCLogic {
        the courtyard is planted. Calling that a clash is wrong. What it cannot be there
        is planted into the ground, so say that instead. */
     if(bld.size){ const w=[...bld].join(', ');
-      if(it.t==='plant'){ m.push('Stands on the '+w+'. A pot here, not planted into the ground.'); if(lvl==='g')lvl='a'; amber.push('stands on the '+w); }
+      if(it.t==='plant'){ m.push('Stands on the '+w+'. Keep it in a pot here.'); if(lvl==='g')lvl='a'; amber.push('stands on the '+w); }
       else { m.push('Overlaps the '+w+'.'); lvl='r'; red.push('overlaps the '+w); } }
     /* The driveway is a surface, not a building. A path is allowed to cross one. */
     if(drv.size){ m.push('Crosses the driveway. Keep the crossing flush and put nothing structural in it.'); if(lvl==='g')lvl='a'; amber.push('crosses the driveway'); }
     if(out){ if(it.t==='plant'){ m.push('Its mature canopy will overhang the boundary. Fine if you prune it.'); if(lvl==='g')lvl='a'; amber.push('overhangs the boundary'); }
       else { m.push('Crosses the boundary.'); lvl='r'; red.push('crosses the boundary'); } }
     if(tpz.size){ const z='tree '+[...tpz].join(', ');
-      if(it.cat==='dig'){ m.push('Digging inside the protection zone of '+z+'. Hand or hydro dig only, arborist supervising, no roots over 30 mm, and it must be added to the approved scope.'); if(lvl!=='r')lvl='a'; amber.push('digging inside the protection zone of '+z); }
+      if(it.cat==='dig'){ m.push('Digging inside the protection zone of '+z+'. Build-stage work needs arborist supervision; post-handover avoid cutting roots over 30 mm or machine digging.'); if(lvl!=='r')lvl='a'; amber.push('digging inside the protection zone of '+z); }
       else if(it.cat==='pave'){ m.push('Paving inside the protection zone of '+z+'. Build above existing grade on a cellular geotextile or mulch and board base, no excavation or compaction.'); if(lvl==='g')lvl='a'; amber.push('paving inside the protection zone of '+z); }
       else { m.push('Inside the protection zone of '+z+'. Fine as it sits on the ground. Hand-dig planting holes only.'); if(lvl==='g')lvl='a'; amber.push('inside the protection zone of '+z); } }
     if(!m.length) m.push('Clear of everything.');
@@ -1741,9 +1754,10 @@ class Component extends DCLogic {
       if(bu.mm>BUCAP){ m.push('Raising the ground '+bu.mm+' mm inside the protection zone of '+z+'. The tree plan caps added material at '+BUCAP+' mm, hand placed, arborist supervising. This is '+(bu.mm/BUCAP).toFixed(1)+' times that.'); lvl='r'; }
       if(bu.mat==='soil'){ m.push('Soil over the root plate of '+z+'. The plan calls for coarse woodchip, because even '+BUCAP+' mm of clay or topsoil reduces the air reaching the roots. That is the reason the cap exists.'); lvl='r'; }
       if(lvl==='g') m.push('Within the '+BUCAP+' mm the tree plan allows inside a zone, in the material it asks for. Hand placed, arborist supervising.');
-    } else if(bu.mm>BUFILL){ m.push('Raising the ground '+bu.mm+' mm. Past the '+BUFILL+' mm fill limit, which triggers a site reclassification.'); lvl='r'; }
-    else if(bu.mm===BUFILL) m.push('Clear of every protection zone, and exactly on the '+BUFILL+' mm fill limit. Any more and the site classification has to be reassessed.');
-    else m.push('Clear of every protection zone, and under the '+BUFILL+' mm fill limit.');
+    } else { const nb=this.nearBuilding(it), near=nb&&nb.d<3.5;
+      if(near&&bu.mm>BUFILL){ m.push('Raising the ground '+bu.mm+' mm within 3.5 m of walls. Past the '+BUFILL+' mm fill limit near footings; check with the engineer.'); lvl='r'; }
+      else if(near&&bu.mm===BUFILL) m.push('Clear of every protection zone, and on the '+BUFILL+' mm fill limit near walls.');
+      else m.push('Clear of every protection zone.'); }
     return {lvl:lvl,msg:m.join(' ')+' '+bu.vol.toFixed(1)+' m³ of '+(bu.mat==='soil'?'soil':'coarse woodchip')+' to cart in.',mm:bu.mm,mat:bu.mat,vol:bu.vol};
   }
   growR(it,years){ if(it.t!=='plant') return it.w;
@@ -1822,7 +1836,8 @@ class Component extends DCLogic {
       if(h&&s.sel!=null){ const it=s.items.find(i=>i.u===s.sel);
         if(it&&it.lk) return;
         this.push();
-        this.drag={mode:h.classList.contains('hS')?'size':h.classList.contains('hT')?'rot':'rad',it:it,m0:m,o:{x:it.x,y:it.y,w:it.w,h:it.h,rot:it.rot||0}};
+        const cs=it.shape==='circ'?null:this.corners(it);
+        this.drag={mode:h.classList.contains('hS')?'size':h.classList.contains('hT')?'rot':'rad',it:it,m0:m,o:{x:it.x,y:it.y,w:it.w,h:it.h,rot:it.rot||0,anchor:cs?cs[0]:null}};
         el.setPointerCapture(ev.pointerId); return; }
       const t=ev.target.closest('.mv');
       if(t){ const it=s.items.find(i=>i.u===+t.dataset.u);
@@ -1856,7 +1871,9 @@ class Component extends DCLogic {
           if(this.isRun(it)&&o.pts) it.pts=o.pts.map(p=>[snap(p[0]+dx),snap(p[1]+dy)]);
           else { it.x=snap(o.x+dx); it.y=snap(o.y+dy); } }
         else if(this.drag.mode==='rad'){ it.w=Math.max(0.15,snap(Math.hypot(m[0]-it.x,m[1]-it.y))); }
-        else if(this.drag.mode==='size'){ it.w=Math.max(0.3,snap(o.w+dx)); it.h=Math.max(0.3,snap(o.h+dy)); }
+        else if(this.drag.mode==='size'){ const a=(o.rot||0)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),anc=o.anchor||[o.x,o.y];
+          const vx=m[0]-anc[0],vy=m[1]-anc[1],nw=Math.max(0.3,snap(vx*ca+vy*sa)),nh=Math.max(0.3,snap(-vx*sa+vy*ca));
+          const ncx=anc[0]+(nw/2)*ca-(nh/2)*sa,ncy=anc[1]+(nw/2)*sa+(nh/2)*ca; it.w=nw; it.h=nh; it.x=+(ncx-nw/2).toFixed(3); it.y=+(ncy-nh/2).toFixed(3); }
         else if(this.drag.mode==='rot'){ const c=this.centre(it); it.rot=Math.round((Math.atan2(m[0]-c[0],m[1]-c[1])*180/Math.PI)/5)*5; }
         this.draw(); return; }
       if(this.pan){ const r=el.getBoundingClientRect();
@@ -1971,11 +1988,11 @@ class Component extends DCLogic {
     const vec=h=>{const th=(SITE.nb-s.az)*Math.PI/180,d=h/Math.tan(s.alt*Math.PI/180);return [-Math.cos(th)*d,-Math.sin(th)*d];};
     let g='';
     for(const b of D.BOXH.concat(D.NBR)){
-      const h=this.blockTop(b)-this.RL((b[1]+b[3])/2,(b[2]+b[4])/2), v=vec(h);
+      const h=this.blockTop(b,(b[2]+b[4])/2)-this.RL((b[1]+b[3])/2,(b[2]+b[4])/2), v=vec(h);
       const cs=[[b[1],b[2]],[b[3],b[2]],[b[3],b[4]],[b[1],b[4]]];
       g+='<path fill="'+COL.shade+'" fill-opacity="0.3" d="'+this.hull(cs.concat(cs.map(p=>[p[0]+v[0],p[1]+v[1]]))).map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+this.fy(p[1]).toFixed(2)).join('')+'Z"/>';
     }
-    for(const f of D.FEN){ const v=vec(1.8);
+    for(let k=1;k<D.FEN.length;k++){ const f=D.FEN[k], v=vec(1.8);
       const q=[[f[0],f[1]],[f[2],f[3]],[f[2]+v[0],f[3]+v[1]],[f[0]+v[0],f[1]+v[1]]];
       g+='<path fill="'+COL.shade+'" fill-opacity="0.22" d="'+q.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+this.fy(p[1]).toFixed(2)).join('')+'Z"/>'; }
     for(const tr of D.STREE){ const h=(tr[4]+tr[5])/2-this.RL(tr[1],tr[2]), v=vec(h), op=(1-this.trans(tr,this.state.doy))*0.34;
@@ -2113,9 +2130,9 @@ class Component extends DCLogic {
          against it. cutfill levels to the middle and only answers for the
          surfaces that have no plan. */
       const lpc=this.levelPlan(it);
-      if(lpc||it.cat==='dig'||it.cat==='pave'){ const cf=lpc||this.cutfill(it);
-        if(cf.maxCut>0.5||cf.maxFill>0.4) out.push({sev:'stop',u:it.u,title:it.n+' · cut and fill',
-          body:'Levelling it needs '+(cf.maxCut*1000).toFixed(0)+' mm of cut and '+(cf.maxFill*1000).toFixed(0)+' mm of fill. Over the 500 mm cut or 400 mm fill limit, which triggers a site reclassification. Section 3 of the geotechnical report puts this block at Class P.'}); }
+      if(lpc||it.cat==='dig'||it.cat==='pave'){ const cf=lpc||this.cutfill(it), nb=this.nearBuilding(it);
+        if(nb&&nb.d<3.5&&(cf.maxCut>0.5||cf.maxFill>0.4)) out.push({sev:'stop',u:it.u,title:it.n+' · cut and fill near walls',
+          body:'Within '+nb.d.toFixed(1)+' m of the '+nb.n+'. Levelling needs '+(cf.maxCut*1000).toFixed(0)+' mm of cut and '+(cf.maxFill*1000).toFixed(0)+' mm of fill, past the 500 mm cut or 400 mm fill limit near footings.'}); }
       /* The tree plan has been set aside so the shaping can be drawn as the
          owner wants it. These two are what that costs, one per zone breach, and
          they are the ones to hand an arborist. */
@@ -2260,7 +2277,7 @@ class Component extends DCLogic {
     'Sun hours [21 Dec, 21 Sep, 21 Jun]: rear pocket 7.0/6.7/4.0, east-north-east side strip 8.3/6.5/3.9, paved terrace 10.9/4.1/0.0, under trees 1 and 2 3.8/3.0/1.8, back garden average 5.8/4.3/2.2, front garden average 4.5/3.4/2.0, courtyard 5.7/2.9/0.1.',
     'Trees 2, 3, 4 and 5 are deciduous and each has its own leaf window for this climate. Tree 2, ornamental pear: buds break 1 Sep, full canopy 1 Oct, thinning from 1 May, bare 5 Jun. Tree 3, ash window: 1 Oct, 5 Nov, 5 May, 10 Jun. Trees 4 and 5, street shade trees: 25 Sep, 25 Oct, 20 Apr, 25 May. Tree 1 is an evergreen gum. Full shade therefore runs about November to March, but April is still a full-canopy month and the pear is dense from early October. The front garden is shaded through the whole growing season and open from May to September, which is backwards for anything grown for a crop.',
     'Drainage: DN150 spine at 1 in 19, capacity 45.2 L/s against 5.32 design flow; DN100 north line sleeved under the garage; corner swale is the only stretch of rear boundary outside the gum protection zone.',
-    'Cut over 500 mm or fill over 400 mm triggers a site reclassification.',
+    'Cut over 500 mm or fill over 400 mm near house walls (within 3.5 m) needs engineer review.',
     'Inside a tree protection zone the plan permits building up where it forbids digging, but caps added material at 100 mm, hand placed, arborist supervising, and asks for coarse woodchip rather than soil, because soil over a root plate reduces the air reaching the roots. Anything deeper than 50 mm counts as excavation.',
     'The block is inside the ACT mapped bushfire prone area. Bushfire construction compliance is already dealt with and the certifier is satisfied; do not reopen it. Landscape only: the ACT rule is three metres clearance to the reserve for a firepit.',
     'Budget about $10,000 over 6-12 months, staged, her own labour, hand-dug. A contractor does the stormwater.',
@@ -2321,10 +2338,10 @@ class Component extends DCLogic {
       return {ready:false,screenTitle:'Landscape studio',screenSub:'Loading the survey…',schemeName:'·',savedLabel:'',
         mock:true,page:'padding:34px;display:flex;flex-direction:column;align-items:center;gap:16px;background:#e6dcc9',
         palHint:'',selKicker:'',selName:'',costLabel:'',issueSummary:'',rotateLabel:'',issueFilters:[],
-        selVerdict:'',verdictStyle:'',barStyle:'height:100%;width:0%',hasSel:false,hasSun:false,midWrap:'flex:1;display:flex;flex-direction:column',
+        selVerdict:'',verdictStyle:'',barStyle:'height:100%;width:0%',hasSel:false,hasFloatSel:false,floatSelStyle:'',hasSun:false,midWrap:'flex:1;display:flex;flex-direction:column',
         notes:'',notesHint:'',onNotes:()=>{},pushGist:()=>{},gistLabel:'',build:'',canvasRef:el=>{this.canvas=el;},hudRef:()=>{},bloomRef:()=>{},earthRef:()=>{},waterRef:()=>{},isPlan:true,hud:'',sideCol:'flex:0 0 84px;background:var(--color-neutral-200);display:flex;flex-direction:column;align-items:center;padding:14px 0 12px;gap:4px',headRow:'flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:13px 20px 11px',isExpanded:false,notExpanded:true,expandLabel:'',toggleExpand:()=>{},palGroups:[],selRows:[],qtyRows:[],issueCount:'0',
         navPlan:blank,navChecks:blank,navStages:blank,navAsk:blank,navInterior:blank,
-        isInterior:false,interiorRef:()=>{},
+        isInterior:false,interiorRef:()=>{},is3d:false,showSunBar:false,canvasStyle:'flex:1;min-height:0;touch-action:none;cursor:crosshair',view3dRef:()=>{},
         bezel:'position:relative;border-radius:34px;padding:13px;background:linear-gradient(160deg,#3a352c,#221f19);width:1366px;height:1024px',
         screen:'width:1340px;height:998px;border-radius:23px;overflow:hidden;background:var(--color-bg);display:flex;flex-direction:column;position:relative',
         planWrap:'flex:1;min-height:0;display:flex',palCol:'flex:0 0 202px;display:flex;flex-direction:column;min-height:0',
@@ -2605,10 +2622,13 @@ class Component extends DCLogic {
       hudRef:el=>{ this.hudEl=el; },
       canvasRef:el=>{ this.canvas=el; if(el){ this.bindCanvas(); if(!el._first){el._first=true; setTimeout(()=>{this.fit();this.draw();},0);} } },
       chatRef:el=>{ this.chatEl=el; },
-      hud:s.hud, modes:[pill(s.mode==='plan','Plan',()=>this.setState({mode:'plan'},()=>this.draw())),
-        pill(s.mode==='sun','Sun',()=>this.setState({mode:'sun'},()=>this.draw())),
-        pill(s.mode==='grow','Growth',()=>this.setState({mode:'grow'},()=>this.draw()))],
-      isSun:s.mode==='sun', isGrow:s.mode==='grow',
+      hud:s.hud, modes:[pill(s.mode==='plan','Plan',()=>this.setState({mode:'plan'},()=>{this.fit(true);this.draw();})),
+        pill(s.mode==='sun','Sun',()=>this.setState({mode:'sun'},()=>{this.fit(true);this.draw();})),
+        pill(s.mode==='grow','Growth',()=>this.setState({mode:'grow'},()=>{this.fit(true);this.draw();})),
+        pill(s.mode==='3d','3D',()=>this.setState({mode:'3d'}))],
+      isSun:s.mode==='sun', is3d:s.mode==='3d', showSunBar:s.mode==='sun'||s.mode==='3d', isGrow:s.mode==='grow',
+      canvasStyle:'flex:1;min-height:0;touch-action:none;cursor:crosshair'+(s.mode==='3d'?';display:none':''),
+      view3dRef:el=>{ if(el&&window.DUFFY_VIEW3D) window.DUFFY_VIEW3D.mount(el,this); },
       dayLabel:dstr(s.doy)+' · sun '+sp.alt.toFixed(0)+'° up, bearing '+sp.az.toFixed(0)+'°',
       timeLabel:tstr(s.hour)+' AEST ('+tstr(s.hour+1)+' in daylight saving)',
       doy:s.doy, hour:s.hour, years:s.years, yearLabel:s.years===0?'Just planted':'Year '+s.years,
@@ -2640,21 +2660,22 @@ class Component extends DCLogic {
       headRow:'flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:13px 20px 11px;border-bottom:1px solid var(--color-divider)'+(expanded?';display:none':''),
       isExpanded:expanded, notExpanded:!expanded,
       expandLabel:expanded?'Back to the full screen':'Expand the plan',
-      toggleExpand:()=>this.setState({expand:!expanded},()=>{ this.fit(true); this.draw(); setTimeout(()=>{this.fit(true);this.draw();},60); }),
+      toggleExpand:()=>this.setState({expand:!expanded},()=>{ this.fit(true); this.draw(); if(window.DUFFY_VIEW3D) window.DUFFY_VIEW3D.resize(); setTimeout(()=>{this.fit(true);this.draw();if(window.DUFFY_VIEW3D)window.DUFFY_VIEW3D.resize();},60); }),
       palCol:'flex:0 0 202px;width:202px;min-width:0;border-right:1px solid var(--color-divider);display:flex;flex-direction:column;min-height:0'+(expanded?';display:none':''),
       midWrap:'flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;overflow:auto',
       stageCol:'flex:1 1 auto;min-height:420px;display:flex;flex-direction:column;background:var(--color-neutral-100);position:relative',
       inspCol:'flex:0 0 auto;'+(s.orient==='landscape'?'height:268px':'height:322px')+';border-top:1px solid var(--color-divider);padding:12px;display:flex;flex-wrap:wrap;gap:11px;align-content:flex-start'+(expanded?';display:none':''),
       palTabs:[pill(s.palTab==='plants','Plants',()=>this.setState({palTab:'plants',q:''})),pill(s.palTab==='hard','Elements',()=>this.setState({palTab:'hard',q:''}))],
       isPlants:s.palTab==='plants', q:s.q, onQuery:ev=>this.setState({q:ev.target.value}),
-      searchHint:s.palTab==='plants'?'Search 82 plants':'Search elements',
+      searchHint:s.palTab==='plants'?'Search '+D.PLANTS.length+' plants':'Search elements',
       filtChips:[chip(s.filt.must,'Must have',()=>this.setState({filt:{...s.filt,must:!s.filt.must}})),
         chip(s.filt.edible,'Edible',()=>this.setState({filt:{...s.filt,edible:!s.filt.edible}})),
         chip(s.filt.local,'Local',()=>this.setState({filt:{...s.filt,local:!s.filt.local}})),
         chip(s.filt.hardy,'Frost hardy',()=>this.setState({filt:{...s.filt,hardy:!s.filt.hardy}}))],
       palGroups:palGroups, armedName:s.armed||'',
       palHint:s.palTab==='plants'?'Tap a plant, then tap the plan. Circles are mature spread, so overlap means crowding.':'Tap an element to drop it in the middle of the view, then drag it where it goes.',
-      selKicker:selKicker, selName:selName, selRows:selRows, selSun:selSun, hasSun:selSun.length>0, hasSel:!!sel,
+      selKicker:selKicker, selName:selName, selRows:selRows, selSun:selSun, hasSun:selSun.length>0, hasSel:!!sel, hasFloatSel:!!sel&&s.mode!=='3d',
+      floatSelStyle:'position:absolute;left:50%;transform:translateX(-50%);bottom:'+((s.mode==='sun'||s.mode==='grow')?86:16)+'px;z-index:4;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:var(--shadow-md)',
       selVerdict:selVerdict, selActions:selActions,
       hasBuild:hasBuild, buildSteps:buildSteps, buildMats:buildMats, buildNote:buildNote,
       verdictStyle:'margin-top:11px;padding:11px 13px;border-radius:14px;font-size:12.5px;line-height:1.55;text-wrap:pretty;color:'+vcol,

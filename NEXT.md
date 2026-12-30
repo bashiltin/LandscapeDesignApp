@@ -88,7 +88,13 @@ disappears if it left no trace worth keeping. Git history is the log.
   a roof was tried and drew the paved terrace as building, the terrace sitting
   under a transparent canopy.
 
-Live build at the time of writing: **v50**.
+- Fixed 24 broken plant IDs in `site-data.js` (10 empty, 7 duplicate pairs) so all 90 plants place cleanly; flagged Eureka lemon and Corymbia dwarf orange eucalyptus as frost-tender.
+- Synced solar physics: +1.245 deg MGA2020 convergence (`346.9061`), open chainmesh rear fence, once-per-tree canopy attenuation, sloped skillion roofs on rear addition and garage, and 6 Dec pear canopy (`r = 3.3 m` at `y = 7.91`). Fixed rotated rectangle resize handle.
+- Restricted 500 mm cut / 400 mm fill reclassification stops to within 3.5 m of building walls.
+- Updated `handbook.js` to reflect completed CO 0004 works (sandstone retaining wall, sumps, slabs poured, dead maple removed, courtyard channel drain), softened courtyard pots and 0.9 m apron rules, separated build-stage TMP from post-handover Urban Forest Act care, flagged reserve bank figures as approximate, corrected Section F to front entry landing (300 x 450), and swept all sun tables.
+- Vendored Three.js r128 (`vendor/three.min.js`) and added an interactive **3D** mode (`view3d.js`) alongside Plan, Sun and Growth.
+
+Live build at the time of writing: **v51**.
 
 ## Todo
 

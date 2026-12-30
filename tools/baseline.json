@@ -2,93 +2,93 @@
  "base": {
   "items": 61,
   "issues": 64,
-  "stop": 8,
-  "care": 22,
+  "stop": 7,
+  "care": 23,
   "cost": 18582,
   "held": 4.57
  },
  "s-terrace-400": {
   "items": 79,
-  "issues": 87,
-  "stop": 16,
-  "care": 47,
+  "issues": 90,
+  "stop": 15,
+  "care": 51,
   "cost": 21281,
   "held": 3.16
  },
  "s-terrace-raised": {
   "items": 79,
-  "issues": 87,
-  "stop": 16,
-  "care": 47,
+  "issues": 90,
+  "stop": 15,
+  "care": 51,
   "cost": 21285,
   "held": 3.16
  },
  "s-terrace-fitted": {
   "items": 79,
-  "issues": 83,
-  "stop": 13,
-  "care": 46,
+  "issues": 86,
+  "stop": 12,
+  "care": 50,
   "cost": 19196,
   "held": 3.67
  },
  "s-platforms-one-terrace": {
   "items": 80,
-  "issues": 82,
-  "stop": 13,
-  "care": 41,
+  "issues": 85,
+  "stop": 12,
+  "care": 45,
   "cost": 18313,
   "held": 4.17
  },
  "s-terrace-platforms": {
   "items": 81,
-  "issues": 84,
-  "stop": 13,
-  "care": 43,
+  "issues": 87,
+  "stop": 12,
+  "care": 47,
   "cost": 20813,
   "held": 4.17
  },
  "s-gravel-fruit": {
   "items": 80,
-  "issues": 88,
-  "stop": 16,
-  "care": 44,
+  "issues": 91,
+  "stop": 15,
+  "care": 48,
   "cost": 20653,
   "held": 3.75
  },
  "s-sumps": {
   "items": 58,
   "issues": 67,
-  "stop": 8,
-  "care": 20,
+  "stop": 7,
+  "care": 21,
   "cost": 18945,
   "held": 3.43
  },
  "s-sand-bike2": {
   "items": 44,
   "issues": 45,
-  "stop": 9,
-  "care": 18,
+  "stop": 8,
+  "care": 19,
   "cost": 17126,
   "held": 2.8
  },
  "s-contour-swales": {
   "items": 50,
   "issues": 53,
-  "stop": 8,
-  "care": 20,
+  "stop": 7,
+  "care": 21,
   "cost": 17505,
   "held": 3.43
  },
  "s-levels-terrace": {
   "items": 81,
-  "issues": 83,
-  "stop": 13,
-  "care": 42,
+  "issues": 86,
+  "stop": 12,
+  "care": 46,
   "cost": 18613,
   "held": 4.17
  },
  "_sun": {
-  "gridHours": 368.8
+  "gridHours": 546.1
  },
  "_roofs": {
   "partial": 2
